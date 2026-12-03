@@ -189,6 +189,30 @@ public class LandListener implements Listener {
         if (e.getEntity() instanceof Enemy && lands.at(e.getBlock()) != null) e.setCancelled(true);
     }
 
+    // ---------- 아이템 줍기 ----------
+    /** 영토 안 아이템은 주인/신뢰자만 줍는다. 직접 버린 아이템과 본인 사망 드롭은 본인이 줍는다. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        Territory t = lands.at(e.getItem().getLocation());
+        if (t == null) return;
+        if (p.hasPermission(BYPASS) || t.isTrusted(p.getUniqueId())) return;
+        if (p.getUniqueId().equals(e.getItem().getThrower())) return;
+        e.setCancelled(true);
+    }
+
+    /** 사망 드롭에 '버린 사람'을 표시해서 본인이 되찾을 수 있게 한다. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent e) {
+        Player p = e.getEntity();
+        Location loc = p.getLocation();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (Entity en : loc.getWorld().getNearbyEntities(loc, 4, 4, 4)) {
+                if (en instanceof org.bukkit.entity.Item it && it.getThrower() == null) it.setThrower(p.getUniqueId());
+            }
+        });
+    }
+
     // ---------- 불 / 폭발 ----------
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onIgnite(BlockIgniteEvent e) {
